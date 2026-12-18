@@ -152,21 +152,32 @@ function RekapPublicPage() {
     return acc;
   }, {});
   const isLibur = makeStudentIsLibur(jadwal, hariGlobal, att);
-  const kehadiran = hitungKehadiran(att, isLibur);
 
-  const alpa = useMemo(() => {
-    const byDate = new Map<string, Set<string>>();
+  // Bangun byDate sekali untuk digunakan baik hitungKehadiran maupun hitungAlpa,
+  // agar rentang tanggal yang digunakan konsisten antara keduanya.
+  const byDate = useMemo(() => {
+    const m = new Map<string, Set<string>>();
     for (const r of att) {
       if (!r.tanggal) continue;
       if (isLibur(r.tanggal)) continue;
-      if (!byDate.has(r.tanggal)) byDate.set(r.tanggal, new Set());
-      byDate.get(r.tanggal)!.add(r.jenis);
+      if (!m.has(r.tanggal)) m.set(r.tanggal, new Set());
+      m.get(r.tanggal)!.add(r.jenis);
     }
-    const sorted = Array.from(byDate.keys()).sort();
-    const awal = sorted[0];
-    if (!awal) return { total: 0, items: [] as { tanggal: string; hari: number; keterangan: string }[] };
-    return hitungAlpa(byDate, isLibur, awal, todayISO());
+    return m;
   }, [att, isLibur]);
+
+  const sortedDates = Array.from(byDate.keys()).sort();
+  const awal = sortedDates[0];
+  const akhir = todayISO();
+
+  // Hari tanpa catatan absen (alpa) kini juga masuk ke penyebut persentase,
+  // sehingga nilai konsisten dengan jumlah Alpa yang ditampilkan.
+  const kehadiran = hitungKehadiran(att, isLibur, awal ?? undefined, akhir);
+
+  const alpa = useMemo(() => {
+    if (!awal) return { total: 0, items: [] as { tanggal: string; hari: number; keterangan: string }[] };
+    return hitungAlpa(byDate, isLibur, awal, akhir);
+  }, [att, isLibur, byDate, awal, akhir]);
 
   function exportRekapExcel() {
     if (!profile) return;
